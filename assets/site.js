@@ -183,9 +183,43 @@
   onData(function () {
     var on = kmOn(); $$('[data-km]').forEach(function (e) { e.hidden = (e.dataset.km === 'on') !== on; });
     if (!on) return;
+    set('kmten', D.km.ten); set('kmfs2', kmFs()); set('kmqk', k(kmQ()));
     $$('[data-o="kmtop"]').forEach(function (e) { e.innerHTML = '🎁 ' + esc(D.km.ten) + ' đến ' + kmDen() + ': ' + (kmFs() ? '<b>Free ship trong ' + kmFs() + 'km</b>' : '') + (kmFs() && kmQ() ? ' · ' : '') + (kmQ() ? '<b>Tặng 1 hũ ' + kmSize() + 'g</b> cho đơn từ ' + k(kmQ()) : ''); });
     set('kmfs', kmFs() + 'km'); set('kmden', kmDen()); set('kmq', fmt(kmQ())); set('kmsize', kmSize() + 'g');
   });
+
+  /* ---------- nút nổi ưu đãi mở bán ---------- */
+  var kmEl = $('[data-kmd]');
+  if (kmEl) {
+    var km0 = $('[data-kmd-mini]'), kmSh = $('[data-kmd-sheet]'), kLast = null, kY = scrollY, kDown = false;
+    var kMin = function () { try { return sessionStorage.getItem('mmm-kmd') === '0'; } catch (x) { return false; } };
+    var kSync = function () {
+      var on = kmOn(), mini = kMin(), sb = $('.stickybuy'), bb = $('[data-bbar]');
+      var lift = sb && getComputedStyle(sb).display !== 'none' ? sb.offsetHeight + 10 : 0;
+      document.documentElement.style.setProperty('--kmd-b', lift + 'px');
+      var away = kDown || !!(bb && !bb.classList.contains('off')) || document.body.classList.contains('gl-open');
+      kmEl.hidden = !on || mini; km0.hidden = !on || !mini;
+      kmEl.classList.toggle('away', away); km0.classList.toggle('away', away);
+    };
+    var kDraw = function () {
+      var t = totals(), Q = kmQ(), pg = $('[data-o="kmdprog"]');
+      if (pg) { pg.hidden = !t.hu || !Q; if (t.hu && Q) { set('kmdpt', t.hang >= Q ? 'Giỏ đã đủ ' + k(Q) + ': bạn được tặng 1 hũ ' + kmSize() + 'g 🎉' : 'Giỏ đang có ' + fmt(t.hang) + ' · thêm ' + fmt(Q - t.hang) + ' nữa là được tặng hũ'); $('[data-o="kmdbar"]').style.width = Math.min(100, t.hang / Q * 100) + '%'; } }
+      var cb = $('[data-o="kmdcart"]'); if (cb) cb.hidden = !t.hu;
+    };
+    var kOpen = function (from) { kLast = from; kDraw(); kmSh.hidden = false; void kmSh.offsetWidth; kmSh.classList.add('on'); document.documentElement.classList.add('dw-lock'); var c = $('[data-kmd-close]', kmSh); if (c) c.focus(); track('km_open'); };
+    var kShut = function () { kmSh.classList.remove('on'); document.documentElement.classList.remove('dw-lock'); setTimeout(function () { kmSh.hidden = true; }, 220); if (kLast) kLast.focus(); };
+    kmEl.addEventListener('click', function (e) {
+      if (e.target.closest('[data-kmd-x]')) { try { sessionStorage.setItem('mmm-kmd', '0'); } catch (x) {} kSync(); km0.focus(); return; }
+      if (e.target.closest('[data-kmd-open]')) kOpen(e.target.closest('button'));
+    });
+    km0.addEventListener('click', function () { kOpen(km0); });
+    kmSh.addEventListener('click', function (e) { if (e.target === kmSh || e.target.closest('[data-kmd-close]')) kShut(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !kmSh.hidden) kShut(); });
+    onData(kSync); addEventListener('resize', kSync);
+    var kTick = false; addEventListener('scroll', function () { if (kTick) return; kTick = true; requestAnimationFrame(function () { kTick = false; var y = scrollY, d = y - kY; if (Math.abs(d) > 8) { kDown = d > 0 && y > 240 && innerWidth < 901; kY = y; } kSync(); }); }, { passive: true });
+    document.addEventListener('focusin', kSync); document.addEventListener('click', function () { setTimeout(kSync, 0); });
+    setTimeout(function () { kmEl.classList.add('in'); }, 900);
+  }
 
   /* ---------- bộ chọn hũ (trang chủ + trang vị) ---------- */
   $$('[data-calc]').forEach(function (root) {
