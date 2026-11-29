@@ -38,7 +38,7 @@
   var COTS = ['Thanh trùng', 'A2'], S1 = 110, SIZES = [S1, 250, 450];
   function viOf(x) { var m = maOf(x); return D.vi.filter(function (v) { return v.ma === m; })[0]; }
   function isMix(ten) { var v = viOf(ten); return !v || v.nhom !== 'Original'; }
-  function unit(ten, cot, size) { return ((D.gia[cot] || {})[size] || 0) + (isMix(ten) ? D.mix : 0); }
+  function unit(ten, cot, size) { if (+size === 100) size = S1; return ((D.gia[cot] || {})[size] || 0) + (isMix(ten) ? D.mix : 0); }
   /* ---------- khuyến mại (Sheet › Cài đặt › KM · …): tự tắt sau ngày kết thúc ---------- */
   function today() { return new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); }
   function kmOn() { var k = D.km; if (!k || !k.den) return false; var d = today(); return (!k.tu || d >= k.tu) && d <= k.den; }
@@ -169,7 +169,7 @@
 
   /* ---------- giá trên thẻ vị, bảng giá ---------- */
   onData(function () {
-    $$('[data-from]').forEach(function (e) { var t = e.dataset.from; e.textContent = fmt(unit(t, 'Thanh trùng', 100)); });
+    $$('[data-from]').forEach(function (e) { var t = e.dataset.from; e.textContent = fmt(unit(t, 'Thanh trùng', S1)); });
     $$('[data-pt]').forEach(function (tb) {
       var mode = tb.dataset.pt; // 'cot:Thanh trùng' → Original|Mix ; 'vi:Trà Earl Grey' → Thanh trùng|A2
       $$('tbody tr', tb).forEach(function (tr) {
