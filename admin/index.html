@@ -340,9 +340,9 @@ function orderTotals(o) {
   o.hang = hang - (o.giam || 0);
   o.von = o.items.reduce(function (s, x) { return s + x.von * x.sl; }, 0);
   var free = o.items.some(function (x) { return x.combo && (cbOf(x.combo).freeship || /đủ|khoẻ/i.test(x.combo)); });
-  if (o.nhan === 'Lấy') { o.ship = 0; o.shipTra = 0; }
-  else if (o.km > CFG.banKinh) { o.ship = 0; o.shipTra = 0; o.shipNote = 'Khách trả shipper'; }
-  else { o.ship = (o.hang >= CFG.freeship || free) ? 0 : CFG.phiShip; o.shipTra = CFG.phiShipper; }
+  /* Ship KHÔNG tự cộng: sếp tự nhập "Phí ship thu của khách" (o.shipIn) và "Tiền trả shipper" trong đơn */
+  o.ship = o.nhan === 'Lấy' ? 0 : Math.max(0, Math.round(+o.shipIn || 0)); o.shipTra = 0;
+  if (o.nhan === 'Giao' && o.km > CFG.banKinh && !o.ship) o.shipNote = 'Khách trả shipper';
   o.tong = o.hang + o.ship;
   return o;
 }
@@ -455,8 +455,9 @@ function pnl(from, to) {
   var r = { don: 0, hang: 0, giam: 0, ship: 0, von: 0, shipTra: 0, cp: {}, huy: 0, hu: 0, khach: {} };
   S.orders.forEach(function (o) {
     if (!live(o) || o.pay === 'Chưa thanh toán' || o.ngay < from || o.ngay > to) return;
-    r.don++; r.hang += o.hang + o.giam; r.giam += o.giam; r.ship += o.ship; r.von += o.von; r.shipTra += o.shipTra; r.hu += hu(o);
-    if (o.shipTra && !o.shipThat) r.uoc = (r.uoc || 0) + 1;
+    var tra = o.shipThat ? (o.shipTra || 0) : o.ship;   // chưa nhập tiền trả shipper → coi như thu bao nhiêu trả bấy nhiêu (không lãi, không lỗ)
+    r.don++; r.hang += o.hang + o.giam; r.giam += o.giam; r.ship += o.ship; r.von += o.von; r.shipTra += tra; r.hu += hu(o);
+    if (o.nhan === 'Giao' && !o.shipNote && !o.shipThat) r.uoc = (r.uoc || 0) + 1;
   });
   CP_NHOM.forEach(function (n) { r.cp[n] = 0; });
   S.cp.forEach(function (c) { if (c.ngay >= from && c.ngay <= to) r.cp[c.nhom] = (r.cp[c.nhom] || 0) + c.tien; });
@@ -658,10 +659,10 @@ function orderDrawer(ma, extra) {
     '<div class="card"><h3>Hũ trong đơn</h3><div class="tbl-wrap"><table><thead><tr><th>Sản phẩm</th><th class="c">SL</th><th class="r">Giá bán</th><th class="r">Giá vốn lúc bán</th></tr></thead><tbody>' +
     o.items.map(function (x) { return '<tr><td>' + itemName(x) + (x.combo ? '<div class="sub">' + x.combo + '</div>' : '') + (x.note ? '<div class="sub" style="color:var(--accent)">' + esc(x.note) + '</div>' : '') + '</td><td class="c">' + x.sl + '</td><td class="r">' + money(x.gia * x.sl) + '</td><td class="r">' + money(x.von * x.sl) + '</td></tr>'; }).join('') +
     '</tbody></table></div><div class="pl">' + (o.giam ? '<div class="ind"><span>Giảm giá combo</span><span>−' + money(o.giam) + '</span></div>' : '') +
-    '<div class="ind"><span>Phí ship thu của khách</span><span>' + (o.shipNote || money(o.ship)) + '</span></div>' +
+    '<div class="ind"><span>Phí ship thu của khách</span><span>' + (o.shipNote && !o.ship ? o.shipNote : money(o.ship)) + '</span></div>' +
     '<div class="t"><span>Tổng chuyển khoản</span><span>' + money(o.tong) + '</span></div>' +
-    '<div class="ind"><span>Lãi gộp (tiền hàng − giá vốn)</span><span class="pos">' + money(o.hang - o.von) + '</span></div>' +
-    (o.nhan === 'Giao' && !o.shipNote ? '<div class="ind"><span>Shop trả shipper' + (o.shipThat ? '' : ' (ước tính)') + '</span><span>−' + money(o.shipTra) + '</span></div><div class="ind"><span>Chênh lệch ship (thu khách − trả shipper)</span><span class="' + (o.ship - o.shipTra >= 0 ? 'pos' : 'neg') + '">' + (o.ship - o.shipTra >= 0 ? '+' : '−') + money(Math.abs(o.ship - o.shipTra)) + '</span></div>' : '') + '</div>' +
+    '<div class="ind"><span>Lãi gộp (tiền hàng − giá vốn, không gồm ship)</span><span class="pos">' + money(o.hang - o.von) + '</span></div>' +
+    (o.nhan === 'Giao' ? (o.shipThat ? '<div class="ind"><span>Shop trả shipper</span><span>−' + money(o.shipTra) + '</span></div><div class="ind"><span>Lãi / lỗ ship (thu khách − trả shipper)</span><span class="' + (o.ship - o.shipTra >= 0 ? 'pos' : 'neg') + '">' + (o.ship - o.shipTra >= 0 ? '+' : '−') + money(Math.abs(o.ship - o.shipTra)) + '</span></div>' : '<div class="ind"><span>Tiền trả shipper</span><span class="sub">chưa nhập · chưa tính vào lãi</span></div>') : '') + '</div>' +
     '<div class="note">Giá vốn được chốt lúc đặt đơn. Đổi giá nguyên liệu sau này không làm thay đổi lãi của đơn này.</div></div>';
   var act = '';
   if (live(o)) {
@@ -672,7 +673,8 @@ function orderDrawer(ma, extra) {
   html += '<div class="card"><h3>Xử lý</h3><div class="chips">' + (act || '<span class="sub">Đơn đã đóng.</span>') + '</div>' +
     (conf ? '<div class="confirm"><b>Huỷ đơn ' + o.ma + '?</b><span class="sub">' + (o.pay === 'Đã thanh toán' || o.pay === 'Thiếu' ? 'Đơn đã thu ' + money(o.thu || 0) + ', trạng thái thanh toán sẽ chuyển thành Hoàn tiền. Nhớ chuyển trả khách.' : 'Hũ của đơn sẽ không tính vào phiếu sản xuất và doanh thu nữa.') + '</span><div class="chips"><button class="btn danger" type="button" data-act="cancel">Xác nhận huỷ</button><button class="btn ghost" type="button" data-act="reopen">Không huỷ</button></div></div>' : '') +
     (msgK ? '<div class="fld"><label>Tin nhắn Zalo (đã điền sẵn)</label><div class="msg" id="msgtxt">' + esc(fillTpl(msgK, o)) + '</div><div class="chips"><button class="btn sm" type="button" data-act="copy">Chép tin nhắn</button><a class="btn sm" href="' + zaloUrl(o.sdt) + '" target="_blank" rel="noopener">Mở Zalo ' + o.sdt + '</a></div><span class="note">Chép rồi dán vào khung chat Zalo. Web không tự gửi tin.</span></div>' : '') +
-    (o.nhan === 'Giao' && !o.shipNote && live(o) ? '<div class="fld"><label for="shiptt">Tiền ship thực tế trả shipper' + (o.shipThat ? ' <span class="sub">· đã nhập</span>' : ' <span class="sub">· đang để ước tính</span>') + '</label><input class="inp" id="shiptt" data-ma="' + o.ma + '" type="number" min="0" step="1000" inputmode="numeric" value="' + (o.shipTra || 0) + '" style="max-width:180px"><span class="note">Đặt ship xong thì sửa số này, bấm ra ngoài là lưu. Thu khách ' + money(o.ship) + '.</span></div>' : '') +
+    (o.nhan === 'Giao' && live(o) ? '<div class="fld"><label for="shipthu">Phí ship thu của khách <span class="sub">· cộng vào tổng chuyển khoản</span></label><input class="inp" id="shipthu" data-ma="' + o.ma + '" type="number" min="0" step="1000" inputmode="numeric" value="' + (o.ship || 0) + '" style="max-width:180px"><span class="note">Nhập 0 nếu free ship hoặc khách tự trả shipper.</span></div>' : '') +
+    (o.nhan === 'Giao' && live(o) ? '<div class="fld"><label for="shiptt">Tiền ship thực tế trả shipper' + (o.shipThat ? ' <span class="sub">· đã nhập</span>' : ' <span class="sub">· chưa nhập</span>') + '</label><input class="inp" id="shiptt" data-ma="' + o.ma + '" type="number" min="0" step="1000" inputmode="numeric" value="' + (o.shipThat ? o.shipTra || 0 : '') + '" placeholder="VD 25000" style="max-width:180px"><span class="note">Đặt ship xong thì sửa số này, bấm ra ngoài là lưu. Thu khách ' + money(o.ship) + '.</span></div>' : '') +
     '<div class="fld"><label for="gcs">Ghi chú của shop</label><textarea class="inp" id="gcs" data-ma="' + o.ma + '" placeholder="VD: khách quen, giao trước 10h">' + esc(o.ghichuShop) + '</textarea></div></div>';
   html += infoHtml + '<div class="card flat"><h3>Lịch sử</h3>' + o.log.slice().reverse().map(function (l) { return '<div class="sub">' + esc(l.t) + ' · ' + esc(l.v) + '</div>'; }).join('') + '</div>';
   openDrawer(html);
@@ -717,6 +719,7 @@ function newOrderDrawer() {
     '<div class="fld"><label for="n-nhan">Nhận hàng</label><select class="inp" id="n-nhan" data-n="nhan">' + opt([['Giao', 'Giao tận nơi'], ['Lấy', 'Tự đến lấy']], NEWO.nhan) + '</select></div>' +
     '<div class="fld"><label for="n-kenh">Kênh</label><select class="inp" id="n-kenh" data-n="kenh">' + opt([['Zalo', 'Zalo'], ['Điện thoại', 'Điện thoại'], ['Trực tiếp', 'Trực tiếp'], ['Web', 'Web']], NEWO.kenh) + '</select></div>' +
     (NEWO.nhan === 'Giao' ? addrBlock() : '') +
+    (NEWO.nhan === 'Giao' ? '<div class="fld"><label for="n-ship">Phí ship thu của khách (đ)</label><input class="inp" id="n-ship" data-n="ship" type="number" min="0" step="1000" inputmode="numeric" placeholder="0 = free ship / khách tự trả" value="' + esc(NEWO.ship || '') + '"></div>' : '') +
     '<div class="fld"><label for="n-ngay">Ngày nhận</label><select class="inp" id="n-ngay" data-n="ngay">' + opt(days, NEWO.ngay) + '</select></div>' +
     '<div class="fld"><label for="n-slot">Khung giờ</label><select class="inp" id="n-slot" data-n="slot">' + opt(SLOTS.map(function (s) { return [s, s]; }), NEWO.slot) + '</select></div>' +
     '</div></div><div class="card"><div class="toolbar"><h3>Hũ</h3><button class="btn sm" type="button" data-act="nline">+ Thêm hũ</button></div>' +
@@ -960,7 +963,7 @@ function vCp() {
   var r = pnl(rg[0], rg[1]);
   return head('Chi phí', 'Chi phí ngoài giá vốn hũ. Tiền mua nguyên liệu đã nằm trong giá vốn nên không ghi ở đây.', monthChips()) +
     '<div class="grid g4">' + CP_NHOM.slice(0, 3).map(function (n) { return '<div class="card kpi"><span class="l">' + n + '</span><span class="v">' + money(r.cp[n]) + '</span></div>'; }).join('') +
-    '<div class="card kpi"><span class="l">Giao hàng (tự tính)</span><span class="v">' + money(r.shipTra - r.ship) + '</span><span class="s">Trả shipper ' + money(r.shipTra) + ' − thu khách ' + money(r.ship) + '</span></div></div>' +
+    '<div class="card kpi"><span class="l">Lỗ ship (trả shipper − thu khách)</span><span class="v">' + money(r.shipTra - r.ship) + '</span><span class="s">' + (r.uoc ? r.uoc + ' đơn giao chưa nhập tiền trả shipper' : 'Đã nhập đủ tiền ship các đơn') + '</span></div></div>' +
     '<div class="grid g21"><div class="card"><h2>Các khoản đã ghi</h2>' + (list.length ? '<div class="tbl-wrap"><table><thead><tr><th>Ngày</th><th>Nhóm</th><th>Nội dung</th><th class="r">Số tiền</th></tr></thead><tbody>' + list.map(function (c) { return '<tr><td>' + dm(c.ngay) + '</td><td>' + c.nhom + '</td><td>' + esc(c.nd) + '</td><td class="r">' + money(c.tien) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">Chưa có khoản chi nào trong tháng.</div>') + '</div>' +
     '<div class="card"><h2>Ghi khoản chi</h2><div class="fld"><label for="c-ngay">Ngày</label><input class="inp" id="c-ngay" type="date" value="' + iso(TODAY) + '"></div>' +
     '<div class="fld"><label for="c-nhom">Nhóm</label><select class="inp" id="c-nhom">' + CP_NHOM.map(function (n) { return '<option>' + n + '</option>'; }).join('') + '</select></div>' +
@@ -992,7 +995,7 @@ function vReport() {
       '<div><span><b>Doanh thu bán hàng</b></span><b>' + money(r.dt) + '</b></div><div class="ind"><span>Giá vốn hàng bán (chốt lúc bán)</span><span>−' + money(r.von) + '</span></div>' +
       '<div><span><b>Lãi gộp</b></span><b>' + money(r.gop) + '</b></div>' +
       '<div class="ind"><span>Phí ship thu của khách</span><span>+' + money(r.ship) + '</span></div>' +
-      '<div class="ind"><span>Trả shipper' + (r.uoc ? ' <span class="sub">(' + r.uoc + ' đơn còn ước tính)</span>' : '') + '</span><span>−' + money(r.shipTra) + '</span></div>' + cpRows +
+      '<div class="ind"><span>Trả shipper' + (r.uoc ? ' <span class="sub">(' + r.uoc + ' đơn chưa nhập, tạm tính = tiền thu)</span>' : '') + '</span><span>−' + money(r.shipTra) + '</span></div>' + cpRows +
       (r.huy ? '<div class="ind"><span>Hao huỷ hũ quá hạn</span><span>−' + money(r.huy) + '</span></div>' : '') +
       '<div class="t"><span>Lãi ròng</span><span class="' + (r.rong >= 0 ? 'pos' : 'neg') + '">' + money(r.rong) + '</span></div></div></div>' +
     '<div class="card"><h2>Vị bán chạy (hũ)</h2>' + bars(byVi, function (k) { return viOf(k).ten; }, function (v) { return v; }) + '</div></div>' +
@@ -1254,6 +1257,10 @@ document.addEventListener('change', function (e) {
   var t = e.target;
   if (t.dataset.l !== undefined && NEWO && t.tagName === 'INPUT') { newOrderDrawer(); return; }
   if (t.dataset.mua) { var x = nl(t.dataset.mua); if (t.dataset.k === 'qc') x.mua.qc = t.value; else { var n = parseFloat(t.value); if (n > 0) x.mua[t.dataset.k] = n; } x.gia = x.mua.gia / x.mua.sl; save(); sync('nlBuy', { id: x.id, qc: x.mua.qc, gia: x.mua.gia, sl: x.mua.sl }); render(); return; }
+  if (t.id === 'shipthu') { var oz = S.orders.find(function (x) { return x.ma === t.dataset.ma; }), zv = Math.max(0, Math.round(+t.value || 0)); if (!oz || zv === oz.ship) return;
+    var cu0 = oz.ship; oz.ship = zv; oz.shipNote = ''; oz.tong = oz.hang + zv;
+    if (oz.pay === 'Đã thanh toán' || oz.pay === 'Thiếu') oz.pay = (oz.thu || 0) >= oz.tong ? 'Đã thanh toán' : 'Thiếu';
+    oz.log.push({ t: stamp(), v: 'Sửa phí ship thu khách · ' + money(cu0) + ' → ' + money(zv) }); save(); sync('orderShipThu', { ma: oz.ma, tien: zv }); render(); orderDrawer(oz.ma); toast(oz.ma + ': tổng chuyển khoản ' + money(oz.tong)); return; }
   if (t.id === 'shiptt') { var os = S.orders.find(function (x) { return x.ma === t.dataset.ma; }), sv = Math.max(0, Math.round(+t.value || 0)); if (!os) return; os.shipTra = sv; os.shipThat = true; os.log.push({ t: stamp(), v: 'Nhập ship thực tế · ' + money(sv) }); save(); sync('orderShip', { ma: os.ma, tien: sv }); render(); orderDrawer(os.ma); toast(os.ma + ': ship thực tế ' + money(sv)); return; }
   if (t.dataset.pe && t.dataset.pe.indexOf('vib|') === 0) { peInit(); var vi0 = +t.dataset.pe.split('|')[1], vv0 = VI[vi0]; if (!vv0) return;
     vv0.ban = t.checked; PE.vi[vi0].ban = t.checked; save(); render();
@@ -1280,7 +1287,7 @@ function createOrder() {
   var max = S.orders.reduce(function (m, o) { return Math.max(m, +o.ma.slice(3)); }, 1000);
   var o = { ma: 'MMM' + (max + 1), tao: iso(new Date()) + 'T' + String(new Date().getHours()).padStart(2, '0') + ':' + String(new Date().getMinutes()).padStart(2, '0'), kenh: n.kenh, nguon: n.kenh.toLowerCase(), ten: n.ten.trim(), sdt: ph,
     nhan: n.nhan, diachi: n.nhan === 'Giao' ? n.diachi.trim() : 'Lấy tại 12 Nguyên Hồng', phuong: n.nhan === 'Giao' ? (n.phuong || '') : '', km: n.nhan === 'Giao' ? (parseFloat(String(n.km).replace(',', '.')) || 0) : 0, ngay: n.ngay, slot: n.slot,
-    items: n.lines.map(function (l) { return mkLine(l.vi, l.cot, +l.size, +l.sl); }).concat([].concat.apply([], (n.combos || []).map(function (c) { return comboLines(c).items; }))), giam: (n.combos || []).reduce(function (s, c) { return s + comboLines(c).giam; }, 0), pttt: 'Chuyển khoản', ghichu: '', ghichuShop: '', pay: 'Chưa thanh toán', xl: 'Mới', thu: 0, log: [{ t: stamp(), v: 'Sếp tạo đơn (' + n.kenh + ')' }] };
+    items: n.lines.map(function (l) { return mkLine(l.vi, l.cot, +l.size, +l.sl); }).concat([].concat.apply([], (n.combos || []).map(function (c) { return comboLines(c).items; }))), giam: (n.combos || []).reduce(function (s, c) { return s + comboLines(c).giam; }, 0), shipIn: n.nhan === 'Giao' ? n.ship : 0, pttt: 'Chuyển khoản', ghichu: '', ghichuShop: '', pay: 'Chưa thanh toán', xl: 'Mới', thu: 0, log: [{ t: stamp(), v: 'Sếp tạo đơn (' + n.kenh + ')' }] };
   orderTotals(o);
   if (LIVE) { var btn = $('[data-act="create"]'); if (btn) { btn.disabled = true; btn.textContent = 'Đang lưu vào Sheet…'; }
     sync('orderCreate', { order: { kenh: o.kenh, nguon: o.nguon, ten: o.ten, sdt: o.sdt, nhan: o.nhan, diachi: o.diachi, phuong: o.phuong, km: o.km, ngay: o.ngay, slot: o.slot, tienHang: o.hang + o.giam, giam: o.giam, ship: o.ship, tong: o.tong, shipTra: o.shipTra, ghichu: '', items: o.items.map(function (x) { return { vi: viOf(x.vi).ten, cot: cotOf(x.cot).ten, size: x.size, sl: x.sl, gia: x.gia, von: x.von, combo: x.combo, note: x.note }; }) } })
