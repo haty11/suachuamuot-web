@@ -11,7 +11,7 @@
   var FL = { 'khong-duong': '#FFFFFF', 'it-duong': '#F4E8DA', 'earl-grey': '#E4DEEA', 'me-den': '#E4E0DC', 'nhan-say': '#EEDDC0', 'dau-say': '#F5D3D8' };
   var ALIAS = { 'original không đường': 'khong-duong', 'mộc': 'khong-duong', 'original ít đường': 'it-duong', 'mộc ít ngọt': 'it-duong', 'trà earl grey': 'earl-grey', 'trà earl grey anh quốc': 'earl-grey', 'trà bá tước': 'earl-grey', 'mè đen': 'me-den', 'nhãn sấy': 'nhan-say', 'dâu sấy': 'dau-say' };
   function slugify(t) { return String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
-  function normD(d) { (d.vi || []).forEach(function (v) { v.ma = v.ma || ALIAS[String(v.ten).toLowerCase()] || slugify(v.ten); }); return d; }
+  function normD(d) { (d.vi || []).forEach(function (v) { v.ma = v.ma || ALIAS[String(v.ten).toLowerCase()] || slugify(v.ten); }); Object.keys(d.gia || {}).forEach(function (c) { var g = d.gia[c]; if (g && g[110] == null && g[100] != null) g[110] = g[100]; }); return d; }
   /** mã vị từ mã hoặc tên (tên mới trong Sheet, tên cũ trong giỏ đã lưu) */
   function maOf(x) {
     x = String(x || ''); var v = (D.vi || []).filter(function (y) { return y.ma === x || y.ten === x; })[0];
@@ -35,10 +35,24 @@
   }
 
   /* ---------- giá ---------- */
-  var COTS = ['Thanh trùng', 'A2'], SIZES = [100, 250, 450];
+  var COTS = ['Thanh trùng', 'A2'], S1 = 110, SIZES = [S1, 250, 450];
   function viOf(x) { var m = maOf(x); return D.vi.filter(function (v) { return v.ma === m; })[0]; }
   function isMix(ten) { var v = viOf(ten); return !v || v.nhom !== 'Original'; }
   function unit(ten, cot, size) { return ((D.gia[cot] || {})[size] || 0) + (isMix(ten) ? D.mix : 0); }
+  /* ---------- khuyến mại (Sheet › Cài đặt › KM · …): tự tắt sau ngày kết thúc ---------- */
+  function today() { return new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); }
+  function kmOn() { var k = D.km; if (!k || !k.den) return false; var d = today(); return (!k.tu || d >= k.tu) && d <= k.den; }
+  function kmFs() { return kmOn() && D.km.fsKm > 0 ? D.km.fsKm : 0; }
+  function kmQ() { return kmOn() && D.km.quaTu > 0 ? D.km.quaTu : 0; }
+  function kmSize() { return (D.km && D.km.quaSize) || S1; }
+  function kmDen() { var p = String(D.km.den).split('-'); return +p[2] + '/' + +p[1]; }
+  function was(n) { return '<s class="was">' + fmt(n) + '</s>'; }
+  function quaSel() { var q = ls('mmm-qua') || {}, ok = vis().filter(function (v) { return !off(v.ma); }), v = ok.filter(function (x) { return x.ma === maOf(q.vi); })[0] || ok[0]; return { vi: v ? v.ma : '', cot: q.cot === 'A2' ? 'A2' : 'Thanh trùng' }; }
+  function quaRow(cls, sel, extra) { return '<div class="' + cls + ' qrow"><div class="th"><img src="' + img(sel.vi) + '" alt="" loading="lazy"></div><div><b>🎁 Quà ' + esc(D.km.ten.toLowerCase()) + '</b><small>1 hũ ' + kmSize() + 'g · ' + esc(fl(sel.vi).ngan) + ' · ' + esc(sel.cot) + '</small>' + (extra || '') + '</div><b class="pos">0đ</b></div>'; }
+  function quaPick(sel) {
+    return '<div class="qpick"><p class="qp-h">Chọn vị cho hũ quà ' + kmSize() + 'g</p><div class="qp-v">' + vis().filter(function (v) { return !off(v.ma); }).map(function (v) { var on = v.ma === sel.vi; return '<button type="button" class="qv' + (on ? ' on' : '') + '" data-qv="' + esc(v.ma) + '" aria-pressed="' + on + '"><img src="' + img(v.ma) + '" alt="" width="36" height="36" loading="lazy"><span>' + esc(v.ten) + '</span></button>'; }).join('') +
+      '</div><div class="seg qp-c" role="group" aria-label="Cốt sữa hũ quà">' + COTS.map(function (c) { var on = c === sel.cot; return '<button type="button" class="' + (on ? 'on' : '') + '" data-qc="' + c + '" aria-pressed="' + on + '">Cốt ' + (c === 'A2' ? 'A2' : 'thanh trùng') + '</button>'; }).join('') + '</div></div>';
+  }
   function cbKey(t) { t = String(t || '').toLowerCase(); return /thử/.test(t) ? 'thu' : /đủ/.test(t) ? 'du' : /kho[eẻ]|khỏe/.test(t) ? 'khoe' : t; }
   function cb(ten) { return D.combos.filter(function (c) { return cbKey(c.ten) === cbKey(ten); })[0] || {}; }
   function vis() { return D.vi.filter(function (v) { return v.ban && !v.an; }); }
@@ -55,14 +69,14 @@
     var le = 0, gia, c;
     if (it.t !== 'combo') { le = unit(it.vi, it.cot, it.size); return { le: le * it.sl, gia: le * it.sl, free: false }; }
     c = cb(it.combo);
-    if (/thử/i.test(it.combo)) { (it.vis || []).forEach(function (v) { le += unit(v, it.cot, 100); }); gia = it.cot === 'A2' ? c.giaA2 : c.giaTT; }
-    else if (/đủ/i.test(it.combo)) { D.vi.filter(function (v) { return !v.an; }).forEach(function (v) { le += unit(v.ma, it.cot, 100); }); gia = it.cot === 'A2' ? c.giaA2 : c.giaTT; }
+    if (/thử/i.test(it.combo)) { (it.vis || []).forEach(function (v) { le += unit(v, it.cot, S1); }); gia = it.cot === 'A2' ? c.giaA2 : c.giaTT; }
+    else if (/đủ/i.test(it.combo)) { D.vi.filter(function (v) { return !v.an; }).forEach(function (v) { le += unit(v.ma, it.cot, S1); }); gia = it.cot === 'A2' ? c.giaA2 : c.giaTT; }
     else { (it.hu || []).forEach(function (h) { le += unit(h.vi, h.cot, h.size); }); gia = le - (c.giam || 0); }
     return { le: le * it.sl, gia: Math.min(le, gia) * it.sl, free: !!c.freeship };
   }
 
   /* ---------- giỏ hàng ---------- */
-  function cart() { return ls('mmm-cart') || []; }
+  function cart() { var c = ls('mmm-cart') || []; c.forEach(function (it) { if (+it.size === 100) it.size = S1; (it.hu || []).forEach(function (h) { if (+h.size === 100) h.size = S1; }); }); return c; }   // hũ 100g cũ → 110g
   function saveCart(c) { ls('mmm-cart', c); badge(); }
   function key(it) { return JSON.stringify([it.t, it.vi && maOf(it.vi), it.cot, it.size, it.note || '', it.combo, (it.vis || []).map(maOf), (it.hu || []).map(function (h) { return [maOf(h.vi), h.cot, h.size]; })]); }
   function addCart(it) {
@@ -85,8 +99,8 @@
   }
   function itemMeta(it) {
     if (it.t !== 'combo') return it.cot + ' · ' + it.size + 'g · ' + fmt(unit(it.vi, it.cot, it.size)) + '/hũ';
-    if (/đủ/i.test(it.combo)) return it.cot + ' · 6 hũ 100g, đủ 6 vị';
-    if (/thử/i.test(it.combo)) return it.cot + ' · 100g: ' + (it.vis || []).map(function (v) { return fl(v).ngan; }).join(', ');
+    if (/đủ/i.test(it.combo)) return it.cot + ' · 6 hũ ' + S1 + 'g, đủ 6 vị';
+    if (/thử/i.test(it.combo)) return it.cot + ' · ' + S1 + 'g: ' + (it.vis || []).map(function (v) { return fl(v).ngan; }).join(', ');
     return (it.hu || []).map(function (h) { return h.size + 'g ' + fl(h.vi).ngan + ' (' + (h.cot === 'A2' ? 'A2' : h.cot.toLowerCase()) + ')'; }).join(' + ');
   }
   function itemImg(it) { return img(it.vi || (it.vis && it.vis[0]) || (it.hu && it.hu[0].vi) || 'it-duong'); }
@@ -166,6 +180,12 @@
     });
     set('mix', k(D.mix)); set('phi', fmt(D.ship.phi)); set('free', fmt(D.ship.free)); set('bk', D.ship.bk + 'km');
   });
+  onData(function () {
+    var on = kmOn(); $$('[data-km]').forEach(function (e) { e.hidden = (e.dataset.km === 'on') !== on; });
+    if (!on) return;
+    $$('[data-o="kmtop"]').forEach(function (e) { e.innerHTML = '🎁 ' + esc(D.km.ten) + ' đến ' + kmDen() + ': ' + (kmFs() ? '<b>Free ship trong ' + kmFs() + 'km</b>' : '') + (kmFs() && kmQ() ? ' · ' : '') + (kmQ() ? '<b>Tặng 1 hũ ' + kmSize() + 'g</b> cho đơn từ ' + k(kmQ()) : ''); });
+    set('kmfs', kmFs() + 'km'); set('kmden', kmDen()); set('kmq', fmt(kmQ())); set('kmsize', kmSize() + 'g');
+  });
 
   /* ---------- bộ chọn hũ (trang chủ + trang vị) ---------- */
   $$('[data-calc]').forEach(function (root) {
@@ -194,12 +214,13 @@
       $$('[data-add-ext]').forEach(function (b) { if (root.dataset.fixed) b.textContent = hh ? 'Tạm hết' : 'Thêm vào giỏ'; });
       if (root.dataset.fixed) { var sb = $('.stickybuy'); if (sb) { set('meta', st.cot + ' · ' + st.size + 'g · ' + st.sl + ' hũ', sb); set('total', fmt(tot), sb); } }
       $$('[data-fimg]', root).forEach(function (e) { e.src = img(st.vi); e.alt = 'Sữa chua Hy Lạp vị ' + (f.full || f.ngan); });
-      var t = totals(), after = t.hang + tot, need = D.ship.free - after, da = t.hang && (t.free || t.hang >= D.ship.free);
+      var Q = kmQ(), goal = Q || D.ship.free, gl = Q ? 'được tặng 1 hũ ' + kmSize() : 'freeship', gd = Q ? 'được tặng 1 hũ ' + kmSize() + ' + freeship ' + D.ship.bk + 'km' : 'được freeship ' + D.ship.bk + 'km';
+      var t = totals(), after = t.hang + tot, need = goal - after, da = t.hang && (Q ? t.hang >= Q : (t.free || t.hang >= D.ship.free));
       if (da) need = 0;
-      set('fsmsg', da ? 'Giỏ đã được freeship 5km' : t.hang ? (need > 0 ? 'Giỏ đang có ' + fmt(t.hang) + ' · thêm hũ này còn ' + fmt(need) + ' nữa là freeship' : 'Giỏ đang có ' + fmt(t.hang) + ' · thêm hũ này là được freeship 5km') : (need > 0 ? 'Thêm hũ này, đơn còn ' + fmt(need) + ' nữa là freeship' : 'Riêng hũ này đã đủ freeship 5km'), root);
+      set('fsmsg', da ? 'Giỏ đã ' + gd : t.hang ? (need > 0 ? 'Giỏ đang có ' + fmt(t.hang) + ' · thêm hũ này còn ' + fmt(need) + ' nữa là ' + gl : 'Giỏ đang có ' + fmt(t.hang) + ' · thêm hũ này là ' + gd) : (need > 0 ? 'Thêm hũ này, đơn còn ' + fmt(need) + ' nữa là ' + gl : 'Riêng hũ này đã ' + gd), root);
       $$('[data-o="fsstk"]', root).forEach(function (e) { e.hidden = need > 0; });
       var b1 = $('[data-o="fsbar1"]', root), b2 = $('[data-o="fsbar2"]', root);
-      if (b1) { var a = Math.min(100, t.hang / D.ship.free * 100); b1.style.width = a + '%'; b2.style.width = Math.min(100 - a, tot / D.ship.free * 100) + '%'; }
+      if (b1) { var a = Math.min(100, t.hang / goal * 100); b1.style.width = a + '%'; b2.style.width = Math.min(100 - a, tot / goal * 100) + '%'; }
     }
     root.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
@@ -327,7 +348,7 @@
     var showZone = function () {
       var w = ward(sel.value), z = $('[data-o="zone"]', shipChk); if (!w) { z.hidden = true; return; }
       var km = roadKm([w[2], w[3]]), inZ = km <= D.ship.bk; z.hidden = false; z.className = 'zone ' + (inZ ? 'in' : 'out');
-      z.innerHTML = inZ ? '<b>Trong vùng giao ' + D.ship.bk + 'km</b> (khoảng ' + String(km).replace('.', ',') + ' km). Phí ' + fmt(D.ship.phi) + ', miễn phí khi tiền hàng từ ' + fmt(D.ship.free) + '.' : '<b>Ngoài ' + D.ship.bk + 'km</b> (khoảng ' + String(km).replace('.', ',') + ' km). Bạn trả ship trực tiếp cho shipper khi nhận, hoặc tự đến lấy.';
+      var fs = kmFs(); z.innerHTML = fs && km <= fs ? '<b>Trong ' + fs + 'km: free ship mừng mở bán</b> (khoảng ' + String(km).replace('.', ',') + ' km). Miễn phí giao mọi đơn đến hết ' + kmDen() + '.' : inZ ? '<b>Trong vùng giao ' + D.ship.bk + 'km</b> (khoảng ' + String(km).replace('.', ',') + ' km). Phí ' + fmt(D.ship.phi) + ', miễn phí khi tiền hàng từ ' + fmt(D.ship.free) + '.' : '<b>Ngoài ' + D.ship.bk + 'km</b> (khoảng ' + String(km).replace('.', ',') + ' km). Bạn trả ship trực tiếp cho shipper khi nhận, hoặc tự đến lấy.';
     };
     sel.addEventListener('change', showZone); onData(showZone);
   }
@@ -348,17 +369,28 @@
     set('tien', fmt(t.hang));
     var bad = c.some(function (it) { return itemOff(it).length; }), go = $('[data-o="go"]'), gm = $('[data-o="gomsg"]');
     if (go) { go.classList.toggle('is-off', bad); go.setAttribute('aria-disabled', bad); } if (gm) gm.hidden = !bad;
-    var need = D.ship.free - t.hang;
-    set('shipline', (t.free || need <= 0 ? 'Miễn phí' : fmt(D.ship.phi)) + ' nếu trong ' + D.ship.bk + 'km');
-    set('grand', fmt(t.hang + (t.free || need <= 0 ? 0 : D.ship.phi)));
+    var need = D.ship.free - t.hang, fs = kmFs(), Q = kmQ(), qn = Q - t.hang, fsOk = t.free || need <= 0;
+    var sl = $('[data-o="shipline"]'); if (sl) sl.innerHTML = fs ? was(D.ship.phi) + ' <b class="pos">0đ</b> trong ' + fs + 'km' : esc((fsOk ? 'Miễn phí' : fmt(D.ship.phi)) + ' nếu trong ' + D.ship.bk + 'km');
+    set('shipnote', fs ? 'Free ship mừng mở bán: mọi đơn trong ' + fs + 'km, đến hết ' + kmDen() + '. Từ ' + fs + '–' + D.ship.bk + 'km: ' + (fsOk ? 'miễn phí (đơn từ ' + k(D.ship.free) + ')' : fmt(D.ship.phi)) + '. Ngoài ' + D.ship.bk + 'km: trả ship khi nhận hàng.' : 'Phí chính xác theo địa chỉ ở bước sau. Ngoài ' + D.ship.bk + 'km: trả ship khi nhận hàng.');
+    set('grand', fmt(t.hang + (fs || fsOk ? 0 : D.ship.phi)));
+    if (Q) {
+      set('fshead', qn <= 0 ? 'Đơn được tặng 1 hũ ' + kmSize() + 'g' : 'Còn ' + fmt(qn) + ' nữa là được tặng 1 hũ ' + kmSize() + 'g');
+      set('fsratio', fmt(Math.min(t.hang, Q)) + ' / ' + fmt(Q));
+      $$('[data-o="fsstk"]').forEach(function (e) { e.hidden = qn > 0; });
+      var bq = $('[data-o="fsbar1"]'); if (bq) bq.style.width = Math.min(100, t.hang / Q * 100) + '%';
+      var qs = quaSel(), qb = $('[data-o="qua"]'); if (qb) { qb.hidden = qn > 0; qb.innerHTML = qn > 0 ? '' : quaPick(qs); }
+      if (qn <= 0) box.insertAdjacentHTML('beforeend', quaRow('ci', qs));
+    } else {
+    var qb0 = $('[data-o="qua"]'); if (qb0) qb0.hidden = true;
     set('fshead', t.free || need <= 0 ? 'Đơn đã được freeship trong ' + D.ship.bk + 'km' : 'Còn ' + fmt(need) + ' nữa là freeship');
     set('fsratio', fmt(Math.min(t.hang, D.ship.free)) + ' / ' + fmt(D.ship.free));
     $$('[data-o="fsstk"]').forEach(function (e) { e.hidden = !(t.free || need <= 0); });
     var b = $('[data-o="fsbar1"]'); if (b) b.style.width = Math.min(100, (t.free ? 1 : t.hang / D.ship.free) * 100) + '%';
+    }
     var have = {}; c.forEach(function (it) { if (it.vi) have[maOf(it.vi)] = 1; });
     var sug = vis().filter(function (v) { return !have[v.ma]; }).slice(0, 3);
-    $('[data-o="sug"]').innerHTML = sug.map(function (v) { var u = unit(v.ma, 'Thanh trùng', 100); return '<div class="card" style="padding:14px;display:flex;flex-direction:column;gap:10px"><div class="row" style="flex-wrap:nowrap"><img src="' + img(v.ma) + '" alt="" style="width:52px;height:52px;border-radius:12px;object-fit:cover"><div><b>' + esc(v.ten) + '</b><div class="note">Thanh trùng · 100g · ' + fmt(u) + '</div></div></div><button type="button" class="btn btn-o btn-sm" data-quick2="' + esc(v.ma) + '">+ Thêm</button></div>'; }).join('');
-    $('[data-o="sugwrap"]').hidden = !sug.length || t.free || need <= 0;
+    $('[data-o="sug"]').innerHTML = sug.map(function (v) { var u = unit(v.ma, 'Thanh trùng', S1); return '<div class="card" style="padding:14px;display:flex;flex-direction:column;gap:10px"><div class="row" style="flex-wrap:nowrap"><img src="' + img(v.ma) + '" alt="" style="width:52px;height:52px;border-radius:12px;object-fit:cover"><div><b>' + esc(v.ten) + '</b><div class="note">Thanh trùng · ' + S1 + 'g · ' + fmt(u) + '</div></div></div><button type="button" class="btn btn-o btn-sm" data-quick2="' + esc(v.ma) + '">+ Thêm</button></div>'; }).join('');
+    $('[data-o="sugwrap"]').hidden = !sug.length || (Q ? qn <= 0 : t.free || need <= 0);
   }
   if (PAGE === 'cart') document.addEventListener('click', function (e) {
     var g = e.target.closest('[data-o="go"]'); if (g && g.classList.contains('is-off')) { e.preventDefault(); toast('Giỏ có vị tạm hết, bạn bỏ ra rồi đặt hàng nhé'); return; }
@@ -366,6 +398,7 @@
     if (b.dataset.d) { var it = c[+b.dataset.i]; it.sl = Math.max(1, Math.min(30, it.sl + +b.dataset.d)); saveCart(c); drawCart(); }
     else if (b.dataset.del) { c.splice(+b.dataset.del, 1); saveCart(c); drawCart(); toast('Đã bỏ khỏi giỏ'); }
     else if (b.dataset.quick2) { picker(b.dataset.quick2, b); return; }
+    else if (b.dataset.qv || b.dataset.qc) { var q = quaSel(); if (b.dataset.qv) q.vi = b.dataset.qv; else q.cot = b.dataset.qc; ls('mmm-qua', q); drawCart(); say('Hũ quà: ' + fl(q.vi).ngan + ', cốt ' + q.cot); }
   });
 
   /* ---------- trang đặt hàng ---------- */
@@ -411,20 +444,24 @@
       var t = totals(), z = zone(), ship = 0, label = 'Phí giao', txt = 'Không tính phí';
       if (st.mode === 'Giao') {
         if (!z) txt = 'Nhập địa chỉ để tính';
+        else if (z === 'in' && kmFs() && km() <= kmFs()) { label = 'Phí giao (trong ' + kmFs() + 'km)'; ship = 0; txt = 'Miễn phí'; var html = was(D.ship.phi) + ' <b class="pos">0đ</b>', kmf = true; }
         else if (z === 'in') { label = 'Phí giao (trong ' + D.ship.bk + 'km)'; ship = t.hang >= D.ship.free || t.free ? 0 : D.ship.phi; txt = ship ? fmt(ship) : 'Miễn phí'; }
         else { label = 'Phí giao (ngoài ' + D.ship.bk + 'km)'; txt = 'Trả ship khi nhận hàng'; }
       }
-      return { t: t, ship: ship, label: label, txt: txt, z: z };
+      return { t: t, ship: ship, label: label, txt: txt, html: html, kmf: !!kmf, z: z };
     }
     function drawSide() {
       var c = cart(), r = calc(), ho = [].concat.apply([], c.map(itemOff)), hb = $('[data-o="cohet"]');
       if (hb) { hb.hidden = !ho.length; hb.innerHTML = 'Giỏ có vị <b>tạm hết</b>: ' + esc(ho.filter(function (x, i) { return ho.indexOf(x) === i; }).join(', ')) + '. <a href="/gio-hang/">Quay lại giỏ hàng</a> để bỏ ra rồi đặt tiếp nhé.'; }
       $$('[data-o="submit"]').forEach(function (b) { b.disabled = !!ho.length; });
       $('[data-o="slines"]').innerHTML = c.map(function (it) { var p = priceItem(it); return '<div class="si"><div class="th"><img src="' + itemImg(it) + '" alt=""></div><div><b>' + esc(itemTitle(it)) + (it.sl > 1 ? ' × ' + it.sl : '') + '</b><small>' + esc(itemMeta(it)) + '</small>' + (it.note ? '<small>Lưu ý: ' + esc(it.note) + '</small>' : '') + '</div><b>' + fmt(p.gia) + '</b></div>'; }).join('');
-      set('tien', fmt(r.t.hang)); set('shiplabel', r.label); set('ship', r.txt); set('grand', fmt(r.t.hang + r.ship));
+      var Q = kmQ(), qs = quaSel(), qd = $('[data-o="squa"]');
+      if (qd) qd.innerHTML = !Q ? '' : r.t.hang >= Q ? quaRow('si', qs, '<small><a class="lk" href="/gio-hang/">Đổi vị quà</a></small>') : '<p class="qnote">🎁 Thêm <b>' + fmt(Q - r.t.hang) + '</b> tiền hàng để được tặng 1 hũ ' + kmSize() + 'g. <a class="lk" href="/gio-hang/">Thêm hũ</a></p>';
+      set('tien', fmt(r.t.hang)); set('shiplabel', r.label); $$('[data-o="ship"]').forEach(function (e) { e.innerHTML = r.html || esc(r.txt); }); set('grand', fmt(r.t.hang + r.ship));
       set('when', st.slot ? (st.mode === 'Giao' ? 'Giao ' : 'Lấy ') + st.dayLabel + ' · ' + st.slot : 'Chưa chọn giờ');
       var zm = $('[data-o="zonemsg"]'); zm.hidden = st.mode !== 'Giao' || !r.z;
-      if (r.z === 'in') { zm.className = 'zone in'; zm.innerHTML = '<b>Trong vùng giao ' + D.ship.bk + 'km.</b> ' + (r.ship ? 'Phí ' + fmt(D.ship.phi) + ' — thêm ' + fmt(D.ship.free - r.t.hang) + ' tiền hàng để được miễn phí.' : 'Đơn của bạn được miễn phí giao.'); }
+      if (r.z === 'in' && r.kmf) { zm.className = 'zone in'; zm.innerHTML = '<b>Trong ' + kmFs() + 'km: free ship mừng mở bán.</b> Miễn phí giao mọi đơn đến hết ' + kmDen() + '.'; }
+      else if (r.z === 'in') { zm.className = 'zone in'; zm.innerHTML = '<b>Trong vùng giao ' + D.ship.bk + 'km.</b> ' + (r.ship ? 'Phí ' + fmt(D.ship.phi) + ' — thêm ' + fmt(D.ship.free - r.t.hang) + ' tiền hàng để được miễn phí.' : 'Đơn của bạn được miễn phí giao.') + (kmFs() ? ' (Địa chỉ trong ' + kmFs() + 'km được free ship mọi đơn.)' : ''); }
       else if (r.z === 'out') { zm.className = 'zone out'; zm.innerHTML = '<b>Ngoài bán kính ' + D.ship.bk + 'km' + (r.t.free || r.t.hang >= D.ship.free ? ' — freeship không áp dụng.' : '.') + '</b> Phí ship tính theo quãng đường, bạn trả trực tiếp cho shipper khi nhận hàng. Chuyển khoản trước chỉ gồm tiền hàng. Có thể chọn "Tự đến lấy" để không mất phí.'; }
     }
     function drawWard() {
@@ -525,16 +562,16 @@
       var c = cart(), r = calc(), w = ward(wsel.value);
       if (F('nho').checked) ls('mmm-khach', { ten: ten, sdt: sdt, diachi: F('diachi').value.trim(), ward: wsel.value, mode: st.mode }); else ls('mmm-khach', null);
       var body = { form: 'order', hp: F('website').value, ms: Date.now() - t0, ref: document.referrer ? new URL(document.referrer).hostname : '', data: {
-        ten: ten, sdt: sdt, nhan: st.mode, diachi: F('diachi').value.trim(), phuong: st.g ? st.g.ward : w ? w[1] : '', km: km() || 0, ngay: st.day, slot: st.slot, ghichu: F('ghichu').value.trim(), utm: ls('mmm-utm') || '',
+        ten: ten, sdt: sdt, nhan: st.mode, diachi: F('diachi').value.trim(), phuong: st.g ? st.g.ward : w ? w[1] : '', km: km() || 0, ngay: st.day, slot: st.slot, ghichu: F('ghichu').value.trim(), utm: ls('mmm-utm') || '', qua: kmQ() && r.t.hang >= kmQ() ? (function (q) { return { vi: fl(q.vi).ngan, cot: q.cot }; })(quaSel()) : null,
         items: c.map(function (it) { var nm = function (x) { return fl(x).ngan; }; return it.t === 'combo' ? { combo: it.combo, cot: it.cot, vis: (it.vis || []).map(nm), hu: it.hu && it.hu.map(function (h) { return { vi: nm(h.vi), cot: h.cot, size: h.size }; }), sl: it.sl, note: it.note } : { vi: nm(it.vi), cot: it.cot, size: it.size, sl: it.sl, note: it.note }; }) } };
       var bs = $$('[data-o="submit"]'), lab = function (on) { bs.forEach(function (b, i) { b.disabled = !on; b.textContent = on ? (i ? 'Thanh toán VietQR' : 'Tiếp tục · Thanh toán VietQR') : 'Đang gửi đơn…'; }); };
       sending = true; lab(false);
       var done = function (j) {
-        ls('mmm-last', { ma: j.ma, sdt: sdt, ten: ten, tong: j.tong, hang: j.hang, ship: j.ship, ngoai: j.ngoai, nd: j.nd, nhan: st.mode, diachi: body.data.diachi + (body.data.phuong ? ', ' + body.data.phuong : ''), ngay: st.day, slot: st.slot, dayLabel: st.dayLabel, ghichu: body.data.ghichu, items: c, t: Date.now() });
+        ls('mmm-last', { ma: j.ma, sdt: sdt, ten: ten, tong: j.tong, hang: j.hang, ship: j.ship, kmFs: j.kmFs, phi: D.ship.phi, qua: j.qua, kmTen: D.km && D.km.ten, ngoai: j.ngoai, nd: j.nd, nhan: st.mode, diachi: body.data.diachi + (body.data.phuong ? ', ' + body.data.phuong : ''), ngay: st.day, slot: st.slot, dayLabel: st.dayLabel, ghichu: body.data.ghichu, items: c, t: Date.now() });
         ls('mmm-cart', null); track('purchase', { transaction_id: j.ma, currency: 'VND', value: j.tong });
         location.href = '/thanh-toan/?ma=' + encodeURIComponent(j.ma);
       };
-      if (!API) { done({ ma: 'MMMDEMO', tong: r.t.hang + r.ship, hang: r.t.hang, ship: r.ship, ngoai: r.z === 'out', nd: sdt + ' MMMDEMO' }); return; }
+      if (!API) { var dq = body.data.qua; done({ ma: 'MMMDEMO', tong: r.t.hang + r.ship, hang: r.t.hang, ship: r.ship, kmFs: r.kmf, qua: dq ? { vi: dq.vi, cot: dq.cot, size: kmSize() } : null, ngoai: r.z === 'out', nd: sdt + ' MMMDEMO' }); return; }
       fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (x) { return x.json(); }).then(function (j) {
         if (j.ok) return done(j);
         sending = false; lab(true);
@@ -562,7 +599,8 @@
     set('when', (L.nhan === 'Giao' ? 'Giao ' : 'Lấy ') + (L.dayLabel || L.ngay) + ' · ' + L.slot);
     $('[data-o="gc"]').hidden = !L.ghichu; set('gcv', L.ghichu || '');
     $('[data-o="slines"]').innerHTML = (L.items || []).map(function (it) { var p = priceItem(it); return '<div class="si"><div class="th"><img src="' + itemImg(it) + '" alt=""></div><div><b>' + esc(itemTitle(it)) + (it.sl > 1 ? ' × ' + it.sl : '') + '</b><small>' + esc(itemMeta(it)) + '</small></div><b>' + fmt(p.gia) + '</b></div>'; }).join('');
-    set('hang', fmt(L.hang)); set('ship', L.nhan !== 'Giao' ? 'Không tính phí' : L.ngoai ? 'Trả shipper khi nhận' : L.ship ? fmt(L.ship) : 'Miễn phí');
+    if (L.qua) $('[data-o="slines"]').insertAdjacentHTML('beforeend', '<div class="si qrow"><div class="th"><img src="' + img(L.qua.vi) + '" alt=""></div><div><b>🎁 Quà ' + esc(String(L.kmTen || 'mừng mở bán').toLowerCase()) + '</b><small>1 hũ ' + (L.qua.size || S1) + 'g · ' + esc(fl(L.qua.vi).ngan) + ' · ' + esc(L.qua.cot) + '</small></div><b class="pos">0đ</b></div>');
+    set('hang', fmt(L.hang)); $$('[data-o="ship"]').forEach(function (e) { e.innerHTML = L.nhan !== 'Giao' ? 'Không tính phí' : L.ngoai ? 'Trả shipper khi nhận' : L.kmFs ? was(L.phi || D.ship.phi) + ' <b class="pos">0đ</b>' : L.ship ? fmt(L.ship) : 'Miễn phí'; });
     if (/FBAN|FBAV|Zalo|Instagram|Line\//i.test(navigator.userAgent)) set('saveqr', 'Nhấn giữ ảnh QR để lưu');
     document.addEventListener('click', function (e) {
       var b = e.target.closest('[data-copy]'); if (!b) return;

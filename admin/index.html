@@ -227,14 +227,14 @@ var VI = [
   { id: 'dau-say', ten: 'Dâu sấy', nhom: 'Mix', cpv: 18000 }
 ];
 var COT = [
-  { id: 'tt', ten: 'Thanh trùng', sua: 'sua-tt', litKg: 2.5, menL: 1.5, gia: { 100: 35000, 250: 75000, 450: 140000 } },
-  { id: 'a2', ten: 'A2', sua: 'sua-a2', litKg: 2.5, menL: 1.5, gia: { 100: 40000, 250: 85000, 450: 160000 } }
+  { id: 'tt', ten: 'Thanh trùng', sua: 'sua-tt', litKg: 2.5, menL: 1.5, gia: { 110: 35000, 250: 79000, 450: 140000 } },
+  { id: 'a2', ten: 'A2', sua: 'sua-a2', litKg: 2.5, menL: 1.5, gia: { 110: 40000, 250: 85000, 450: 150000 } }
 ];
-var SIZES = [100, 250, 450];
+var SIZES = [110, 250, 450];   /* hũ nhỏ: 110g (trước là 100g) */
 var MIX = 10000;
-var BAOBI = { 100: 'hu-100', 250: 'hu-250', 450: 'hu-450' };
-var BAOTEM = { 100: 'tem', 250: 'tem', 450: 'tem' };
-var BAOPK = { 100: '', 250: '', 450: '' };   /* phụ kiện kèm mỗi hũ: "thia" · "thia x2, tui" */
+var BAOBI = { 110: 'hu-100', 250: 'hu-250', 450: 'hu-450' };
+var BAOTEM = { 110: 'tem', 250: 'tem', 450: 'tem' };
+var BAOPK = { 110: '', 250: '', 450: '' };   /* phụ kiện kèm mỗi hũ: "thia" · "thia x2, tui" */
 function pkParse(str) {
   return String(str || '').split(/[,;+\n]/).map(function (x) { return x.trim(); }).filter(Boolean).map(function (x) {
     var id = x, sl = 1, m = x.match(/^(.+?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)$/i);
@@ -256,7 +256,7 @@ function seedNL() {
     { id: 'sua-tt', ten: 'Sữa tươi thanh trùng Mộc Châu', nhom: 'Sữa', dv: 'hộp 1L', ton: 14, canh: 10, mua: { qc: 'Hộp 1 lít', gia: 40000, sl: 1 }, ncc: 'Đại lý Mộc Châu' },
     { id: 'sua-a2', ten: 'Sữa Mleko A2A2', nhom: 'Sữa', dv: 'hộp 1L', ton: 8, canh: 6, mua: { qc: 'Thùng 12 hộp 1 lít', gia: 561000, sl: 12 }, ncc: 'Nhà phân phối Mleko' },
     { id: 'men', ten: 'Sữa chua TH true MILK không đường (men mồi)', nhom: 'Men', dv: 'hộp', ton: 9, canh: 6, mua: { qc: 'Hộp lẻ', gia: 7500, sl: 1 }, ncc: 'Siêu thị' },
-    { id: 'hu-100', ten: 'Hũ 100g', nhom: 'Bao bì', dv: 'hũ', ton: 140, canh: 60, mua: { qc: 'Lốc 100 hũ', gia: 168336, sl: 100 }, ncc: 'Bao bì' },
+    { id: 'hu-100', ten: 'Hũ 110g', nhom: 'Bao bì', dv: 'hũ', ton: 140, canh: 60, mua: { qc: 'Lốc 100 hũ', gia: 168336, sl: 100 }, ncc: 'Bao bì' },
     { id: 'hu-250', ten: 'Hũ 250g', nhom: 'Bao bì', dv: 'hũ', ton: 45, canh: 30, mua: { qc: 'Lốc 55 hũ', gia: 376940, sl: 55 }, ncc: 'Bao bì' },
     { id: 'hu-450', ten: 'Hũ 450g', nhom: 'Bao bì', dv: 'hũ', ton: 18, canh: 25, mua: { qc: 'Lốc 100 hũ', gia: 576208, sl: 100 }, ncc: 'Bao bì' },
     { id: 'tem', ten: 'Tem nhãn', nhom: 'Bao bì', dv: 'tem', ton: 400, canh: 100, mua: { qc: 'Tem lẻ (ước tính)', gia: 3000, sl: 1 }, ncc: 'In ấn' },
@@ -324,8 +324,8 @@ function cbOf(ten) { return COMBOS.find(function (c) { return cbKey(c.ten) === c
 /* 1 combo → các hũ (giá lẻ) + số tiền giảm, giống hệt cách web tính */
 function comboLines(c) {
   var cb = cbOf(c.combo), items, le, giam;
-  if (/thử/i.test(c.combo)) items = CB_SETS[c.set || 0].filter(viOf).map(function (v) { return mkLine(v, c.cot, 100, 1, c.combo); });
-  else if (/đủ/i.test(c.combo)) items = VI.filter(function (v) { return v.ban !== false; }).map(function (v) { return mkLine(v.id, c.cot, 100, 1, c.combo); });
+  if (/thử/i.test(c.combo)) items = CB_SETS[c.set || 0].filter(viOf).map(function (v) { return mkLine(v, c.cot, 110, 1, c.combo); });
+  else if (/đủ/i.test(c.combo)) items = VI.filter(function (v) { return v.ban !== false; }).map(function (v) { return mkLine(v.id, c.cot, 110, 1, c.combo); });
   else items = [mkLine(c.h250.vi, c.h250.cot, 250, 1, c.combo), mkLine(c.h450.vi, c.h450.cot, 450, 1, c.combo)];
   le = items.reduce(function (s, x) { return s + x.gia; }, 0);
   giam = /khoẻ/i.test(c.combo) ? (cb.giam || 0) : Math.max(0, le - ((c.cot === 'a2' ? cb.giaA2 : cb.giaTT) || le));
@@ -354,10 +354,10 @@ function seed() {
     var day = addD(TODAY, d), cnt = d > 0 ? (d === 1 ? 5 : d === 2 ? 3 : 1) : d === 0 ? 6 : Math.floor(R() * 4) + (day.getDay() === 6 || day.getDay() === 0 ? 3 : 1);
     for (var i = 0; i < cnt; i++) {
       var k = pick(KHACH_MAU), cot = R() < 0.68 ? 'tt' : 'a2', items = [], giam = 0, r = R();
-      if (r < 0.18) { VI.forEach(function (v) { items.push(mkLine(v.id, cot, 100, 1, 'Mướt Ăn Đủ')); }); var le = items.reduce(function (s, x) { return s + x.gia; }, 0); giam = le - (cot === 'a2' ? COMBOS[1].giaA2 : COMBOS[1].giaTT); }
-      else if (r < 0.3) { var set = R() < 0.5 ? ['it-duong', 'dau-say', 'earl-grey'] : ['it-duong', 'me-den', 'nhan-say']; set.forEach(function (v) { items.push(mkLine(v, cot, 100, 1, 'Mướt Ăn Thử')); }); giam = items.reduce(function (s, x) { return s + x.gia; }, 0) - (cot === 'a2' ? COMBOS[0].giaA2 : COMBOS[0].giaTT); }
+      if (r < 0.18) { VI.forEach(function (v) { items.push(mkLine(v.id, cot, 110, 1, 'Mướt Ăn Đủ')); }); var le = items.reduce(function (s, x) { return s + x.gia; }, 0); giam = le - (cot === 'a2' ? COMBOS[1].giaA2 : COMBOS[1].giaTT); }
+      else if (r < 0.3) { var set = R() < 0.5 ? ['it-duong', 'dau-say', 'earl-grey'] : ['it-duong', 'me-den', 'nhan-say']; set.forEach(function (v) { items.push(mkLine(v, cot, 110, 1, 'Mướt Ăn Thử')); }); giam = items.reduce(function (s, x) { return s + x.gia; }, 0) - (cot === 'a2' ? COMBOS[0].giaA2 : COMBOS[0].giaTT); }
       else if (r < 0.4) { items.push(mkLine(pick(VI).id, cot, 250, 1, 'Mướt Ăn Khoẻ')); items.push(mkLine(pick(VI).id, R() < 0.5 ? 'tt' : 'a2', 450, 1, 'Mướt Ăn Khoẻ')); giam = 15000; }
-      else { var m = 1 + Math.floor(R() * 3); for (var j = 0; j < m; j++) items.push(mkLine(pick(VI).id, cot, pick([100, 100, 250, 250, 450]), 1 + Math.floor(R() * 2), '', R() < 0.12 ? 'Ngọt ít hơn' : '')); }
+      else { var m = 1 + Math.floor(R() * 3); for (var j = 0; j < m; j++) items.push(mkLine(pick(VI).id, cot, pick([110, 110, 250, 250, 450]), 1 + Math.floor(R() * 2), '', R() < 0.12 ? 'Ngọt ít hơn' : '')); }
       var lay = R() < 0.25;
       n++;
       var o = { ma: 'MMM' + String(1000 + n), tao: iso(addD(day, d > 0 ? -1 : 0)) + 'T' + String(8 + Math.floor(R() * 12)).padStart(2, '0') + ':' + String(Math.floor(R() * 60)).padStart(2, '0'),
@@ -383,10 +383,10 @@ function seed() {
     });
   }
   var du = [
-    { lo: lots[lots.length - 7].ma, vi: 'it-duong', cot: 'tt', size: 100, sl: 3 },
+    { lo: lots[lots.length - 7].ma, vi: 'it-duong', cot: 'tt', size: 110, sl: 3 },
     { lo: lots[lots.length - 5].ma, vi: 'khong-duong', cot: 'tt', size: 250, sl: 1 },
-    { lo: lots[lots.length - 3].ma, vi: 'dau-say', cot: 'tt', size: 100, sl: 2 },
-    { lo: lots[lots.length - 1].ma, vi: 'earl-grey', cot: 'a2', size: 100, sl: 2 }
+    { lo: lots[lots.length - 3].ma, vi: 'dau-say', cot: 'tt', size: 110, sl: 2 },
+    { lo: lots[lots.length - 1].ma, vi: 'earl-grey', cot: 'a2', size: 110, sl: 2 }
   ].map(function (x) { var l = lots.find(function (y) { return y.ma === x.lo; }); x.hsd = l.hsd; x.von = Math.round(giaVon(x.vi, x.cot, x.size).tong); return x; });
   var cp = [], mon = function (m, dd) { var x = new Date(TODAY.getFullYear(), TODAY.getMonth() + m, dd); return iso(x); };
   [0, -1].forEach(function (m) {
@@ -1203,10 +1203,10 @@ document.addEventListener('click', function (e) {
   if (a === 'reset') { if (LIVE) { refresh(true).then(function () { toast('Đã tải lại dữ liệu từ Sheet'); }); return; } resetAll(); render(); toast('Đã đặt lại dữ liệu mẫu'); return; }
   if (a === 'logout') { logout(); return; }
   if (a === 'new-order') { NEWO = null; newOrderDrawer(); return; }
-  if (a === 'nline') { NEWO.lines.push({ vi: VI[0].id, cot: COT[0].id, size: 100, sl: 1 }); newOrderDrawer(); return; }
+  if (a === 'nline') { NEWO.lines.push({ vi: VI[0].id, cot: COT[0].id, size: 110, sl: 1 }); newOrderDrawer(); return; }
   if (a === 'dline') { NEWO.lines.splice(+t.dataset.i, 1); newOrderDrawer(); return; }
   if (a === 'ncombo') { NEWO.combos = NEWO.combos || []; NEWO.combos.push({ combo: (COMBOS.find(function (x) { return x.ban !== false; }) || COMBOS[0]).ten, cot: COT[0].id, set: 0, h250: { vi: 'dau-say', cot: COT[0].id }, h450: { vi: 'it-duong', cot: COT[0].id } }); if (NEWO.lines.length === 1 && !NEWO.touched) NEWO.lines = []; newOrderDrawer(); return; }
-  if (a === 'dcombo') { NEWO.combos.splice(+t.dataset.i, 1); if (!NEWO.combos.length && !NEWO.lines.length) NEWO.lines.push({ vi: VI[0].id, cot: COT[0].id, size: 100, sl: 1 }); newOrderDrawer(); return; }
+  if (a === 'dcombo') { NEWO.combos.splice(+t.dataset.i, 1); if (!NEWO.combos.length && !NEWO.lines.length) NEWO.lines.push({ vi: VI[0].id, cot: COT[0].id, size: 110, sl: 1 }); newOrderDrawer(); return; }
   if (a === 'pe-save') { savePrices(); return; }
   if (a === 'ce-pick') { CE.i = +t.dataset.i; render(); return; }
   if (a === 'ce-save') { saveContent(); return; }
@@ -1426,7 +1426,7 @@ function logout() { try { google.accounts.id.disableAutoSelect(); } catch (e) {}
 function clean(o) { if (typeof o === 'string') return o.replace(/[<>]/g, ''); if (Array.isArray(o)) return o.map(clean); if (o && typeof o === 'object') { var r = {}; Object.keys(o).forEach(function (k) { r[k] = clean(o[k]); }); return r; } return o; }
 function ingest(d) {
   d.orders = clean(d.orders); d.notes = clean(d.notes || {}); d.lots = clean(d.lots || []); d.cp = clean(d.cp || []);
-  var cot = d.recipe.cot.map(function (c) { var g = d.menu.gia[c.ten] || {}; return { id: cotId(c.ten), ten: c.ten, sua: c.sua, litKg: c.litKg || 2.5, menL: c.menL || 1.5, gia: { 100: g[100] || 0, 250: g[250] || 0, 450: g[450] || 0 } }; });
+  var cot = d.recipe.cot.map(function (c) { var g = d.menu.gia[c.ten] || {}; return { id: cotId(c.ten), ten: c.ten, sua: c.sua, litKg: c.litKg || 2.5, menL: c.menL || 1.5, gia: { 110: g[110] || g[100] || 0, 250: g[250] || 0, 450: g[450] || 0 } }; });
   COT.length = 0; cot.forEach(function (c) { COT.push(c); });
   var cpv = {}; d.recipe.vi.forEach(function (v) { cpv[v.ten] = v.cpv; });
   var vis = d.menu.vi.length ? d.menu.vi : d.recipe.vi.map(function (v) { return { ten: v.ten, nhom: /original/i.test(v.ten) ? 'Original' : 'Mix' }; });
@@ -1436,6 +1436,7 @@ function ingest(d) {
   if (d.menu.combos && d.menu.combos.length) { COMBOS.length = 0; d.menu.combos.forEach(function (c) { var n = function (v) { var x = Number(String(v == null ? '' : v).replace(/[^\d]/g, '')); return x > 0 && typeof v !== 'string' || /^\d/.test(String(v)) ? x : 0; }; COMBOS.push({ ten: c.ten, giaTT: n(c.giaTT), giaA2: n(c.giaA2), giam: Number(c.giam) || 0, freeship: /^có/i.test(c.freeship || ''), ban: !/^(không|hết|tắt)/i.test(c.dangBan || 'Có') }); }); }
   MIX = d.menu.mix || 10000;
   d.recipe.baobi.forEach(function (b) { BAOBI[b.size] = b.hu; BAOTEM[b.size] = b.tem || 'tem'; BAOPK[b.size] = b.pk || ''; CFG.khac = b.khac || 0; });
+  if (BAOBI[100] && !d.recipe.baobi.some(function (b) { return b.size === 110; })) { BAOBI[110] = BAOBI[100]; BAOTEM[110] = BAOTEM[100]; BAOPK[110] = BAOPK[100]; }   // Sheet chưa đổi sang 110g
   var c = d.cfg || {}, n = function (k, def) { var v = Number(String(c[k] == null ? '' : c[k]).replace(/[^\d.]/g, '')); return v > 0 ? v : def; };
   CFG.phiShip = n('Phí ship trong vùng', 30000); CFG.freeship = n('Freeship cho đơn từ', 200000); CFG.banKinh = n('Bán kính giao (km)', 5);
   CFG.phiShipper = n('Shop trả shipper (ước tính)', 25000); CFG.hsd = n('Hạn dùng (ngày)', 5); CFG.canhBaoTien = n('Nhắc đơn chưa chuyển khoản sau (giờ)', 3);
@@ -1443,7 +1444,7 @@ function ingest(d) {
   if (d.slots && d.slots.length) { SLOTS.length = 0; d.slots.forEach(function (s) { SLOTS.push(s); }); }
   var nls = d.nl.map(function (x) { x.gia = x.mua.gia / (x.mua.sl || 1); return x; });
   var orders = d.orders.map(function (o) {
-    o.items = o.items.map(function (x) { return { vi: viId(x.vi), cot: cotId(x.cot), size: x.size, sl: x.sl, gia: x.gia, von: x.von, combo: x.combo, note: x.note, lo: x.lo }; });
+    o.items = o.items.map(function (x) { return { vi: viId(x.vi), cot: cotId(x.cot), size: Number(x.size) === 100 ? 110 : x.size, sl: x.sl, gia: x.gia, von: x.von, combo: x.combo, note: x.note, lo: x.lo }; });
     o.hang = (o.tienHang || o.items.reduce(function (s, x) { return s + x.gia * x.sl; }, 0)) - (o.giam || 0);
     o.von = o.items.reduce(function (s, x) { return s + x.von * x.sl; }, 0);
     if (!o.tong) o.tong = o.hang + (o.ship || 0);

@@ -710,3 +710,21 @@ body:has(.gl:hover) .bbar,body:has(.gl.on) .bbar{transform:translateY(calc(100% 
 @media (max-width:900px){.bl-sec.clip:not(.open) .bcs>.bc:nth-child(n+5){display:none}}
 @media (max-width:600px){.bl-sec.clip:not(.open) .bcs>.bc:nth-child(n+4){display:none}}
 @media (min-width:601px){.bl-sec.le4 .bl-more{display:none}}@media (min-width:901px){.bl-sec.le6 .bl-more{display:none}}
+
+/* Khuyến mại mở bán: giá gạch, hũ quà */
+.was{color:var(--muted);font-weight:400;text-decoration:line-through;margin-right:2px}
+.topbar b{font-weight:700}
+.km-line span b{font-weight:700}
+.qrow{background:linear-gradient(90deg,var(--green-s),transparent)}
+.ci.qrow{border-radius:16px;padding:14px 12px;border-bottom:0;margin-top:6px}.ci.qrow .lt{display:none}
+.ci.qrow>b{min-width:96px;text-align:right}.ci.qrow small{display:block;font-size:14px;color:var(--muted)}
+.si.qrow{border-radius:12px;padding:10px 8px}
+.qpick{margin-top:14px;background:#fff;border-radius:16px;padding:16px}
+.qp-h{font-weight:700;margin:0 0 10px}
+.qp-v{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.qv{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 10px 6px 6px;border:1.5px solid var(--line2);border-radius:14px;background:#fff;font:600 14px var(--body);color:var(--ink);cursor:pointer;text-align:left}
+.qv img{width:36px;height:36px;border-radius:10px;object-fit:cover;flex:none}
+.qv.on{border-color:var(--berry);background:var(--berry-s);color:var(--berry-d)}
+.qp-c{margin-top:12px;display:inline-grid}
+.qnote{margin:10px 0 4px;padding:10px 12px;border-radius:12px;background:var(--berry-s);font-size:14px}
+@media (max-width:600px){.qp-v{grid-template-columns:1fr 1fr}.qv{font-size:13px}}
